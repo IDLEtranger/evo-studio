@@ -34,7 +34,7 @@ Get the file for your system from the Releases page. You do not need to install 
 | Item | Status |
 |---|---|
 | Windows 11 with a wired EVO80 | Keymap, macro and lighting writes tested on a real keyboard |
-| macOS | Packages build, but **they have not been verified on a real Mac with the keyboard** |
+| macOS | Opens on GitHub's Apple silicon and Intel Macs, but **has not been tested with the keyboard connected** |
 | Other keyboards | Not supported. Only the EVO80 device IDs with VIA protocol 12 are recognised |
 
 ## Windows: keyboard stops working after several sleeps

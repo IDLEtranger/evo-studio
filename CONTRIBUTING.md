@@ -34,7 +34,7 @@
 ## 发布新版本
 
 1. 修改 `Evo80Studio.csproj` 里的 `Version`，并更新 `CHANGELOG.md`。
-2. 推送标签，例如 `v2.0.0`。GitHub Actions 会打包、在 Mac 上试运行，并建立一个 Release 草稿。
+2. 推送标签，例如 `v0.1`。GitHub Actions 会打包、在 Mac 上试运行，并建立一个 Release 草稿。
 3. 检查草稿后手动发布。
 
 提交的代码按 GPL-3.0-or-later 授权。请不要提交个人键盘备份或厂家图片。
