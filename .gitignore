@@ -1,0 +1,20 @@
+# 构建产物
+bin/
+obj/
+dist/
+*.pdb
+
+# 项目内的便携 SDK 与缓存
+.tools/
+
+# 本地内容: 旧版, 参考图, 个人键盘备份
+local/
+backups/
+
+# 编辑器与系统文件
+.vs/
+.vscode/
+.idea/
+*.user
+.DS_Store
+Thumbs.db

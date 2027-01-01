@@ -1,0 +1,66 @@
+<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="App" RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <LinearGradientBrush x:Key="Metal" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#34323A"/><GradientStop Offset="1" Color="#232228"/></LinearGradientBrush>
+    <LinearGradientBrush x:Key="MetalHover" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#45424D"/><GradientStop Offset="1" Color="#312F37"/></LinearGradientBrush>
+    <LinearGradientBrush x:Key="Violet" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#9889B5"/><GradientStop Offset="1" Color="#5A4A79"/></LinearGradientBrush>
+    <LinearGradientBrush x:Key="VioletHover" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#A899C3"/><GradientStop Offset="1" Color="#685789"/></LinearGradientBrush>
+    <LinearGradientBrush x:Key="Red" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#BF7785"/><GradientStop Offset="1" Color="#833846"/></LinearGradientBrush>
+    <LinearGradientBrush x:Key="CardMetal" StartPoint="0%,0%" EndPoint="30%,100%"><GradientStop Offset="0" Color="#29282E"/><GradientStop Offset="1" Color="#1A191D"/></LinearGradientBrush>
+
+    <ControlTheme x:Key="{x:Type Button}" TargetType="Button">
+      <Setter Property="Background" Value="{StaticResource Metal}"/>
+      <Setter Property="Foreground" Value="#CFCCD8"/>
+      <Setter Property="BorderBrush" Value="#101013"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="Padding" Value="12,0"/>
+      <Setter Property="Height" Value="30"/>
+      <Setter Property="Margin" Value="3"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusAdorner" Value="{x:Null}"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border x:Name="Plate" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}" BoxShadow="inset 0 1 0 0 #2CFFFFFF">
+            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Margin="{TemplateBinding Padding}" Foreground="{TemplateBinding Foreground}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover"><Setter Property="Background" Value="{StaticResource MetalHover}"/></Style>
+      <Style Selector="^:pressed"><Setter Property="Background" Value="#26252B"/></Style>
+      <Style Selector="^.primary">
+        <Setter Property="Background" Value="{StaticResource Violet}"/><Setter Property="Foreground" Value="#F1EEF7"/><Setter Property="BorderBrush" Value="#4A3E62"/>
+        <Style Selector="^ /template/ Border#Plate"><Setter Property="BoxShadow" Value="inset 0 1 0 0 #70FFFFFF"/></Style>
+        <Style Selector="^:pointerover"><Setter Property="Background" Value="{StaticResource VioletHover}"/></Style>
+      </Style>
+      <Style Selector="^.danger"><Setter Property="Background" Value="{StaticResource Red}"/><Setter Property="Foreground" Value="#F1EEF7"/></Style>
+      <Style Selector="^:focus-visible"><Setter Property="BorderBrush" Value="#CBBDE8"/></Style>
+      <Style Selector="^:disabled"><Setter Property="Foreground" Value="#6A6772"/></Style>
+    </ControlTheme>
+    <ControlTheme x:Key="{x:Type ToggleButton}" TargetType="ToggleButton" BasedOn="{StaticResource {x:Type Button}}">
+      <Style Selector="^:checked">
+        <Setter Property="Background" Value="{StaticResource Violet}"/><Setter Property="Foreground" Value="#F1EEF7"/><Setter Property="BorderBrush" Value="#4A3E62"/>
+        <Style Selector="^ /template/ Border#Plate"><Setter Property="BoxShadow" Value="inset 0 1 0 0 #70FFFFFF"/></Style>
+      </Style>
+    </ControlTheme>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes><ColorPaletteResources x:Key="Dark" Accent="#745F9B" RegionColor="#17161A"/></FluentTheme.Palettes>
+    </FluentTheme>
+    <Style Selector="Window"><Setter Property="Background" Value="#17161A"/><Setter Property="Foreground" Value="#CFCCD8"/><Setter Property="FontSize" Value="12"/></Style>
+    <Style Selector="TextBlock.dim"><Setter Property="Foreground" Value="#8D8998"/></Style>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{StaticResource CardMetal}"/><Setter Property="CornerRadius" Value="10"/><Setter Property="BorderBrush" Value="#0C0C0E"/><Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="BoxShadow" Value="inset 0 1 0 0 #34FFFFFF"/>
+    </Style>
+    <Style Selector="ListBox"><Setter Property="Background" Value="#1E1D22"/><Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="0,4"/></Style>
+    <Style Selector="ListBoxItem"><Setter Property="Padding" Value="12,0"/><Setter Property="MinHeight" Value="30"/><Setter Property="Height" Value="30"/></Style>
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#3A3446"/></Style>
+    <Style Selector="ComboBox"><Setter Property="Background" Value="#131216"/><Setter Property="BorderBrush" Value="#3A3841"/><Setter Property="CornerRadius" Value="6"/><Setter Property="MinHeight" Value="30"/><Setter Property="Height" Value="30"/><Setter Property="Padding" Value="10,0,0,0"/><Setter Property="FontSize" Value="12"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+    <Style Selector="ComboBoxItem"><Setter Property="FontSize" Value="12"/><Setter Property="Padding" Value="10,5"/></Style>
+    <Style Selector="TextBox"><Setter Property="Background" Value="#131216"/><Setter Property="BorderBrush" Value="#3A3841"/><Setter Property="CornerRadius" Value="5"/><Setter Property="FontSize" Value="12"/></Style>
+    <Style Selector="ToolTip"><Setter Property="FontSize" Value="12"/></Style>
+  </Application.Styles>
+</Application>

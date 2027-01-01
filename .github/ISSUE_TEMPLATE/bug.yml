@@ -1,0 +1,24 @@
+name: 问题反馈 / Bug report
+description: 软件打不开、连不上键盘，或设置没有生效
+body:
+  - type: input
+    attributes:
+      label: 系统 / OS
+      placeholder: Windows 11，或 macOS 15（M2）
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: 连接方式 / Connection
+      options: [USB, 2.4G, Bluetooth]
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 发生了什么 / What happened
+      description: 请写出操作步骤，最好附上窗口底部的状态文字或截图
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: 软件版本 / App version
