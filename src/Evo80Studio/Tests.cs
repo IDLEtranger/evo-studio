@@ -3,11 +3,39 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Avalonia;
+using Avalonia.Media.Imaging;
 using Avalonia.Input;
 using Avalonia.Media;
 
 static class Tests
 {
+    // --shots 已初始化图形后端。只画键帽，检查每个点击中心是否被覆盖。
+    public sealed class KeyRenderTest : KeyCanvas
+    {
+        public void Run()
+        {
+            Measure(new Size(900, 350));
+            Arrange(new Rect(0, 0, 900, 350));
+            Keys = new ushort[Keyboard.PerLayer];
+            Array.Fill(Keys, (ushort)4);
+            foreach (double scale in new[] { 1, 1.25, 2 })
+            {
+                using var caps = RenderCache.Bake(Bounds.Size, scale, DrawKeys);
+                using var output = new RenderTargetBitmap(new PixelSize(900, 350), new Vector(96, 96));
+                using (var g = output.CreateDrawingContext()) RenderCache.Stamp(g, caps, scale);
+                using var pixel = new WriteableBitmap(new PixelSize(1, 1), new Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul);
+                using var buffer = pixel.Lock();
+                foreach (var key in KeyMap.Keys)
+                {
+                    var p = Center(key);
+                    output.CopyPixels(new PixelRect((int)p.X, (int)p.Y, 1, 1), buffer.Address, 4, 4);
+                    if (System.Runtime.InteropServices.Marshal.ReadByte(buffer.Address, 3) < 250)
+                        throw new InvalidOperationException($"Missing key {key.Index} at scale {scale}");
+                }
+            }
+        }
+    }
     static int failed;
     static void Check(string name, bool ok) { Console.WriteLine((ok ? "PASS " : "FAIL ") + name); if (!ok) failed++; }
     static bool Throws<T>(Action a) where T : Exception { try { a(); return false; } catch (T) { return true; } }

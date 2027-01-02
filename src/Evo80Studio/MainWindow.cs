@@ -596,6 +596,7 @@ class MainWindow : Window
 
     public async Task Shots(string dir, string backup)
     {
+        new Tests.KeyRenderTest().Run();
         Directory.CreateDirectory(dir);
         preview.Frozen = true;
         Action<string> save = name =>

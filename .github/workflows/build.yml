@@ -45,14 +45,26 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: packages
-      - name: Open the app
+      - name: Sign and repack the app
         run: |
-          ditto -x -k "EVO80-Studio-Mac-${{ matrix.zip }}.zip" app
-          codesign --force --deep --sign - "app/EVO80 Studio.app"
+          zip="EVO80-Studio-Mac-${{ matrix.zip }}.zip"
+          ditto -x -k "$zip" staging
+          codesign --force --deep --sign - "staging/EVO80 Studio.app"
+          mkdir signed
+          ditto -c -k --keepParent "staging/EVO80 Studio.app" "signed/$zip"
+      - name: Verify and open the release archive
+        run: |
+          ditto -x -k "signed/EVO80-Studio-Mac-${{ matrix.zip }}.zip" app
           codesign --verify --deep --strict "app/EVO80 Studio.app"
           "app/EVO80 Studio.app/Contents/MacOS/Evo80Studio" --selftest
           "app/EVO80 Studio.app/Contents/MacOS/Evo80Studio" --shots "$PWD/shots"
           test -s shots/tab0.png
+          test -s shots/tab2.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-${{ matrix.zip }}
+          path: signed/*.zip
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: mac-screenshots-${{ matrix.zip }}
@@ -68,7 +80,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: packages
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: signed-*
+          path: signed
+          merge-multiple: true
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" ./*.zip --repo "$GITHUB_REPOSITORY" --draft --generate-notes --verify-tag
+        run: |
+          gh release create "$GITHUB_REF_NAME" EVO80-Studio-Windows-x64.zip \
+            signed/EVO80-Studio-Mac-AppleSilicon.zip signed/EVO80-Studio-Mac-Intel.zip \
+            --repo "$GITHUB_REPOSITORY" --draft --generate-notes --verify-tag

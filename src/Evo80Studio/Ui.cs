@@ -86,6 +86,24 @@ static class Skin
     public static void Pick(ToggleButton[] all, int n) { for (int j = 0; j < all.Length; j++) all[j].IsChecked = j == n; }
 }
 
+static class RenderCache
+{
+    // 保持离屏画布为 96 DPI，避免高 DPI 下恢复裁剪时重复叠加缩放。
+    public static RenderTargetBitmap Bake(Size size, double scale, Action<DrawingContext> draw)
+    {
+        var pixels = new PixelSize((int)Math.Ceiling(size.Width * scale), (int)Math.Ceiling(size.Height * scale));
+        var bitmap = new RenderTargetBitmap(pixels, new Vector(96, 96));
+        using (var g = bitmap.CreateDrawingContext())
+        using (g.PushTransform(Matrix.CreateScale(scale, scale))) draw(g);
+        return bitmap;
+    }
+
+    public static void Stamp(DrawingContext g, Bitmap bitmap, double scale)
+    {
+        g.DrawImage(bitmap, new Rect(0, 0, bitmap.Size.Width / scale, bitmap.Size.Height / scale));
+    }
+}
+
 // 量化线场: 规则网格上的短线, 角度取 22.5 度的整数倍, 长度和亮度各取 4 档. 铺满窗口, 选中键时周围的线转向它
 class Field : Control
 {
@@ -129,10 +147,9 @@ class Field : Control
         if (!key.Equals(drawn))
         {
             still?.Dispose(); drawn = key;
-            still = new RenderTargetBitmap(new PixelSize((int)Math.Ceiling(Bounds.Width * s), (int)Math.Ceiling(Bounds.Height * s)), new Vector(96 * s, 96 * s));
-            using (var b = still.CreateDrawingContext()) Draw(b);
+            still = RenderCache.Bake(Bounds.Size, s, Draw);
         }
-        g.DrawImage(still, new Rect(still.Size));
+        RenderCache.Stamp(g, still, s);
     }
     void Draw(DrawingContext g)
     {
@@ -182,23 +199,25 @@ class KeyCanvas : Control
     }
     public Point Center(KeyPos k) { return Box(k).Center; }
 
-    public virtual void Redraw() { if (board != null) { board.Dispose(); board = null; } InvalidateVisual(); }
+    protected virtual void ClearCache() { board?.Dispose(); board = null; }
+    public void Redraw() { ClearCache(); InvalidateVisual(); }
     protected override void OnSizeChanged(SizeChangedEventArgs e) { Redraw(); base.OnSizeChanged(e); }
 
     // 按屏幕实际像素预先画好, 动画时只贴图
-    protected RenderTargetBitmap Bake(Action<DrawingContext> draw)
+    double cacheScale = 1;
+    protected void CheckScale()
     {
-        var top = TopLevel.GetTopLevel(this); double s = top == null ? 1 : top.RenderScaling;
-        var b = new RenderTargetBitmap(new PixelSize(Math.Max(1, (int)Math.Ceiling(Bounds.Width * s)), Math.Max(1, (int)Math.Ceiling(Bounds.Height * s))), new Vector(96 * s, 96 * s));
-        using (var g = b.CreateDrawingContext()) draw(g);
-        return b;
+        double s = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        if (s != cacheScale) { cacheScale = s; ClearCache(); }
     }
-    protected static void Stamp(DrawingContext g, Bitmap b) { g.DrawImage(b, new Rect(b.Size)); }
+    protected RenderTargetBitmap Bake(Action<DrawingContext> draw) => RenderCache.Bake(Bounds.Size, cacheScale, draw);
+    protected void Stamp(DrawingContext g, Bitmap b) => RenderCache.Stamp(g, b, cacheScale);
 
     public override void Render(DrawingContext g)
     {
         if (Bounds.Width < 20 || Bounds.Height < 20) return;
         g.DrawRectangle(Brushes.Transparent, null, new Rect(Bounds.Size)); // 整块区域都能接收鼠标
+        CheckScale();
         if (board == null) board = Bake(DrawBoard);
         Stamp(g, board);
     }

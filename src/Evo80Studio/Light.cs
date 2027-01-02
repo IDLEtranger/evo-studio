@@ -123,7 +123,7 @@ class LightPreview : KeyCanvas
 
     public void ShowKeys(ushort[] k) { Keys = k; Redraw(); }
     public void Set(byte[] k, byte[] l) { keys = k; logo = l; InvalidateVisual(); }
-    public override void Redraw() { if (under != null) under.Dispose(); if (caps != null) caps.Dispose(); under = caps = null; InvalidateVisual(); }
+    protected override void ClearCache() { under?.Dispose(); caps?.Dispose(); under = caps = null; }
 
     static double Mod(double a) { return (a % 256 + 256) % 256; }
     static double Clamp(double a) { return Math.Max(0, Math.Min(255, a)); }
@@ -212,6 +212,7 @@ class LightPreview : KeyCanvas
     public override void Render(DrawingContext g)
     {
         if (Bounds.Width < 20 || Bounds.Height < 20) return;
+        CheckScale();
         Frames++;
         long ms = run.ElapsedMilliseconds;
         if (under == null) { under = Bake(DrawCase); caps = Bake(b => { DrawBadge(b); DrawKeys(b); }); }
