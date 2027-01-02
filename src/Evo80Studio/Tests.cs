@@ -108,6 +108,46 @@ static class Tests
         return failed == 0 ? 0 : 1;
     }
 
+    // 仅测试易失性灯光参数，不写入键盘存储。
+    public static int LightDevice()
+    {
+        using var k = Keyboard.Connect(out string error);
+        if (k == null) { Console.WriteLine(error); return 1; }
+        foreach (var ch in new[] { Keyboard.LogoChannel, Keyboard.MatrixChannel })
+        {
+            bool matrix = ch == Keyboard.MatrixChannel;
+            var original = k.ReadLight(ch);
+            Console.WriteLine($"channel {ch} original {string.Join(",", original)}");
+            try
+            {
+                for (int fx = 0; fx <= (matrix ? 45 : 9); fx++)
+                {
+                    var request = new byte[] { (byte)(10 + fx % 6), (byte)fx, (byte)(matrix ? fx * 5 : fx % 5), (byte)(fx * 37 % 256), (byte)(255 - fx * 4) };
+                    k.SetLight(ch, request);
+                    if (fx < 2) System.Threading.Thread.Sleep(150);
+                    try { k.VerifyLight(ch, request); }
+                    catch (InvalidOperationException e) { Check(e.Message, false); }
+                }
+                var off = new byte[] { 13, 0, 2, 100, 180 };
+                var edit = new byte[] { 15, 0, 3, 120, 230 };
+                var on = new byte[] { 15, 1, 3, 120, 230 };
+                k.SetLight(ch, off);
+                k.SetLight(ch, edit, off);
+                var whileOff = k.ReadLight(ch);
+                Check($"channel {ch} off", matrix ? whileOff[1] == 0 : whileOff[0] == 0);
+                k.SetLight(ch, on, edit);
+                Check($"channel {ch} wake", k.ReadLight(ch).SequenceEqual(on));
+            }
+            finally
+            {
+                k.SetLight(ch, original);
+                Check($"channel {ch} restored", k.ReadLight(ch).SequenceEqual(original));
+            }
+        }
+        Console.WriteLine($"mismatches {failed}, retries {k.Retries}");
+        return failed == 0 ? 0 : 1;
+    }
+
     public static int Run()
     {
         var f = new FakeLink();
@@ -161,6 +201,22 @@ static class Tests
         bool allMatch = true;
         for (int v = 0; v <= 180; v++) { k.SetLight(3, new byte[] { (byte)v, 1, 1, 1, 1 }); allMatch &= k.ReadLight(3)[0] == v; }
         Check("按键灯亮度 0-180 读写一致", allMatch);
+        var off = new byte[] { 12, 0, 2, 90, 250 };
+        k.SaveLights(off, off);
+        Check("Logo 关闭时亮度归零", k.ReadLight(2)[0] == 0);
+        var on = new byte[] { 12, 1, 2, 90, 250 };
+        k.SaveLights(on, on, off, off);
+        Check("重新开启恢复亮度和颜色", k.ReadLight(2).SequenceEqual(on) && k.ReadLight(3).SequenceEqual(on));
+        Check("拒绝回读不一致", Throws<InvalidOperationException>(() => k.VerifyLight(3, off)));
+
+        var diffuser = new LightDiffuser();
+        Array.Fill(diffuser.Colors, System.Numerics.Vector3.UnitX);
+        var red = diffuser.At(2.25, 0.5);
+        diffuser.Colors[KeyMap.Keys.First(p => p.X == 2.25 && p.Y == 0).Index] = System.Numerics.Vector3.UnitZ;
+        var seam = diffuser.At(2.25, 0.5);
+        Check("单色不偏色，红蓝键缝连续混合", Math.Abs(red.X - 1) < 0.001 && red.Z == 0 &&
+            seam.X > 0.3 && seam.Z > 0.3 && Math.Abs(seam.X + seam.Z - 1) < 0.001 &&
+            diffuser.At(2, 0.5).X > seam.X && seam.X > diffuser.At(2.5, 0.5).X);
 
         string tmp = Path.GetTempFileName();
         try

@@ -54,7 +54,7 @@ class MainWindow : Window
         "螺旋光带（饱和度）", "螺旋光带（亮度）", "全键循环", "左右循环", "上下循环", "由外向内循环", "双中心循环", "彩虹箭头", "风车循环", "螺旋循环", "双信标", "彩虹信标", "彩虹风车", "花朵绽放",
         "雨滴", "彩豆雨滴", "色相呼吸", "色相摆动", "色相波浪", "像素流动", "数字雨", "按键响应", "按键响应（宽）", "按键响应（多键宽）", "按键十字", "按键十字（多键）", "按键光线", "按键光线（多键）",
         "彩色涟漪", "彩色涟漪（多键）", "单色涟漪", "单色涟漪（多键）", "星光", "星光双色相", "星光双饱和", "河流" });
-    bool logoDirty, matrixDirty;
+    bool logoDirty, matrixDirty, savePending;
     byte[] logoSent, matrixSent; // 键盘当前的灯光值
     readonly LightPreview preview = new LightPreview();
 
@@ -96,7 +96,7 @@ class MainWindow : Window
         };
         // 兜底: 系统漏报设备变化时, 也能发现读取线程已经断开
         watch.Tick += delegate { if (kb != null && !kb.Alive && !plugTimer.IsEnabled) plugTimer.Start(); };
-        lightTimer.Tick += delegate { PushLight(); };
+        lightTimer.Tick += delegate { if (savePending) SaveLight(); else PushLight(); };
         AddHandler(KeyDownEvent, (s, e) => Record(e, true), RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, (s, e) => Record(e, false), RoutingStrategies.Tunnel);
         Deactivated += delegate { if (recording) ToggleRecord(); };
@@ -154,6 +154,7 @@ class MainWindow : Window
 
     void Lost(string why)
     {
+        lightTimer.Stop(); savePending = false;
         if (kb != null) { kb.Dispose(); kb = null; }
         SetEnabled(false);
         Say("●  未连接：" + why, Skin.Bad);
@@ -502,22 +503,32 @@ class MainWindow : Window
         lightTimer.Stop();
         byte[] l = logoDirty ? logo.Value : null, x = matrixDirty ? matrix.Value : null;
         logoDirty = matrixDirty = false;
-        if (await Do(k => { if (l != null) k.SetLight(Keyboard.LogoChannel, l, logoSent); if (x != null) k.SetLight(Keyboard.MatrixChannel, x, matrixSent); }))
+        if (await Do(k =>
+        {
+            if (l != null) k.SetLight(Keyboard.LogoChannel, l, logoSent);
+            if (x != null) k.SetLight(Keyboard.MatrixChannel, x, matrixSent);
+            if (l != null) k.VerifyLight(Keyboard.LogoChannel, l);
+            if (x != null) k.VerifyLight(Keyboard.MatrixChannel, x);
+        }))
         {
             logoSent = l ?? logoSent; matrixSent = x ?? matrixSent;
-            Ok("灯光已在键盘上生效，还没有保存");
+            Ok("灯光参数已回读校验，还没有保存");
         }
+        else logoSent = matrixSent = null;
     }
 
     async void SaveLight()
     {
+        if (busy) { savePending = true; lightTimer.Start(); return; }
+        savePending = false;
         byte[] l = logo.Value, x = matrix.Value;
         lightTimer.Stop(); logoDirty = matrixDirty = false;
-        if (await Do(k => { k.SetLight(Keyboard.LogoChannel, l, logoSent); k.SaveLight(Keyboard.LogoChannel); k.SetLight(Keyboard.MatrixChannel, x, matrixSent); k.SaveLight(Keyboard.MatrixChannel); }))
+        if (await Do(k => k.SaveLights(l, x, logoSent, matrixSent)))
         {
             logoSent = l; matrixSent = x;
-            Ok("灯光已保存到键盘");
+            Ok("灯光参数已校验并保存到键盘");
         }
+        else logoSent = matrixSent = null;
     }
 
     // ---------- 睡眠与连接 ----------

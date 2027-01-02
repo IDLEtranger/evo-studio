@@ -49,7 +49,12 @@ class LightPanel : Border
             grid.Children.Add(t); grid.Children.Add(rows[i]);
         }
         Child = grid;
-        effect.SelectionChanged += delegate { Fire(); };
+        effect.SelectionChanged += delegate
+        {
+            // 关闭后按键灯固件忽略亮度、颜色；防止产生无法保存的值。
+            bright.IsEnabled = speed.IsEnabled = picker.IsEnabled = row.IsEnabled = effect.SelectedIndex > 0;
+            Fire();
+        };
         bright.ValueChanged += Fire; speed.ValueChanged += Fire;
         picker.Picked += delegate { Apply(picker.Value); };
         hex.KeyDown += (s, e) => { if (e.Key == Key.Enter) { e.Handled = true; FromHex(); } };
@@ -60,7 +65,7 @@ class LightPanel : Border
     public Color Color { get { return LedColor.ToScreen(hue, sat); } }
     public bool On { get { return effect.SelectedIndex != 0 && bright.Value > 0; } }
 
-    void Apply(Color c) { var d = LedColor.ToDevice(c); hue = d[0]; sat = d[1]; ShowColor(c); Fire(); }
+    void Apply(Color c) { var d = LedColor.ToDevice(c); hue = d[0]; sat = d[1]; ShowColor(Color); Fire(); }
     void SetColor(Color c) { picker.Value = c; Apply(picker.Value); }
     void ShowColor(Color c) { shown = c; swatch.Background = Skin.Solid(c); hex.Text = "#" + c.R.ToString("X2") + c.G.ToString("X2") + c.B.ToString("X2"); }
     void FromHex()
@@ -93,6 +98,8 @@ class LightPreview : KeyCanvas
 {
     byte[] keys = new byte[5], logo = new byte[5];
     RenderTargetBitmap under, caps;
+    readonly LightDiffuser diffuser = new LightDiffuser();
+    WriteableBitmap lightMap;
     bool looping;
     readonly System.Diagnostics.Stopwatch run = System.Diagnostics.Stopwatch.StartNew();
     class Hit_ { public double X, Y; public long At; public int Index; }
@@ -123,7 +130,7 @@ class LightPreview : KeyCanvas
 
     public void ShowKeys(ushort[] k) { Keys = k; Redraw(); }
     public void Set(byte[] k, byte[] l) { keys = k; logo = l; InvalidateVisual(); }
-    protected override void ClearCache() { under?.Dispose(); caps?.Dispose(); under = caps = null; }
+    protected override void ClearCache() { under?.Dispose(); caps?.Dispose(); under = caps = null; lightMap?.Dispose(); lightMap = null; }
 
     static double Mod(double a) { return (a % 256 + 256) % 256; }
     static double Clamp(double a) { return Math.Max(0, Math.Min(255, a)); }
@@ -215,7 +222,7 @@ class LightPreview : KeyCanvas
         CheckScale();
         Frames++;
         long ms = run.ElapsedMilliseconds;
-        if (under == null) { under = Bake(DrawCase); caps = Bake(b => { DrawBadge(b); DrawKeys(b); }); }
+        if (under == null) { under = Bake(DrawCase); caps = Bake(DrawCaps); }
         if (ms > nextHit) { Press(KeyMap.Keys[rnd.Next(KeyMap.Keys.Count)], ms); nextHit = ms + 700; } // 没人点击时自动模拟敲键
         hits.RemoveAll(q => ms - q.At > 6000);
 
@@ -225,10 +232,32 @@ class LightPreview : KeyCanvas
         foreach (var k in KeyMap.Keys)
         {
             var c = Shade(keys[1], k.Index, Tone(k) == 1, (k.X + k.W / 2) * 224 / KeyMap.Width, k.Y * 64 / 5.25, ms, keys[3], keys[4], v, keys[2]);
-            g.DrawRectangle(Skin.Solid(LedColor.ToScreen(c[0], c[1], c[2])), null, Box(k).Inflate(u * 0.05)); // 灯光只从键缝里露出来
+            diffuser.Colors[k.Index] = LedColor.Linear(c[0], c[1], c[2]);
         }
+        lightMap ??= diffuser.CreateBitmap();
+        diffuser.Update(lightMap);
+        var area = new Rect(Corner, new Size(KeyMap.Width * u, KeyMap.Height * u)).Inflate(LightDiffuser.Border * u);
+        foreach (var well in Wells)
+            using (g.PushClip(new RoundedRect(WellRect(well), u * 0.1))) g.DrawImage(lightMap, area);
         Stamp(g, caps);
         DrawLamps(g, LogoAt(0.2, ms), LogoAt(1, ms));
+    }
+
+    void DrawCaps(DrawingContext g)
+    {
+        // 键帽与外壳边缘遮光，保留键缝中间的亮部。与键帽一起缓存。
+        for (int i = 3; i > 0; i--)
+        {
+            double inset = Unit * i * 0.009;
+            var shade = Skin.Solid(Color.FromArgb(38, 0, 0, 0));
+            var rim = new Pen(shade, inset);
+            foreach (var w in Wells)
+                g.DrawRectangle(null, rim, WellRect(w).Deflate(inset / 2), Unit * 0.09, Unit * 0.09);
+            foreach (var k in KeyMap.Keys)
+                g.DrawRectangle(shade, null, Box(k).Inflate(inset), Unit * 0.1 + inset, Unit * 0.1 + inset);
+        }
+        DrawBadge(g);
+        DrawKeys(g);
     }
 
     void Press(KeyPos k, long ms) { hits.Add(new Hit_ { X = (k.X + k.W / 2) * 224 / KeyMap.Width, Y = k.Y * 64 / 5.25, At = ms, Index = k.Index }); }

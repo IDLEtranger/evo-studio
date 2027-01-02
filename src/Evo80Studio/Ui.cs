@@ -179,7 +179,8 @@ class Field : Control
 
 class KeyCanvas : Control
 {
-    const double Pad = 0.42, Gap = 0.025;
+    // 参考实物正视图，开孔外侧留约 0.17U，上下留约 0.4U。
+    const double Side = 0.22, End = 0.45, Gap = 0.025;
     public const double WordSize = 0.165;
     public ushort[] Keys; public int Layer; public KeyPos Selected;
     public Color LogoColor = Colors.White;
@@ -189,8 +190,8 @@ class KeyCanvas : Control
 
     public KeyCanvas() { ClipToBounds = false; }
 
-    public double Unit { get { return Math.Max(4, Math.Min((Bounds.Width - 24) / (KeyMap.Width + 2 * Pad), (Bounds.Height - 16) / (KeyMap.Height + 2 * Pad))); } }
-    Point Corner { get { return new Point((Bounds.Width - Unit * KeyMap.Width) / 2, (Bounds.Height - Unit * KeyMap.Height) / 2); } }
+    public double Unit { get { return Math.Max(4, Math.Min((Bounds.Width - 24) / (KeyMap.Width + 2 * Side), (Bounds.Height - 16) / (KeyMap.Height + 2 * End))); } }
+    protected Point Corner { get { return new Point((Bounds.Width - Unit * KeyMap.Width) / 2, (Bounds.Height - Unit * KeyMap.Height) / 2); } }
 
     protected Rect Box(KeyPos k)
     {
@@ -243,8 +244,8 @@ class KeyCanvas : Control
     // 喷砂阳极氧化铝: 斜向反光带 + 细颗粒 + 倒角高光
     protected void DrawCase(DrawingContext g)
     {
-        double u = Unit, pad = Pad * u, rad = u * 0.26; var o = Corner;
-        var body = new Rect(o.X - pad, o.Y - pad, KeyMap.Width * u + 2 * pad, KeyMap.Height * u + 2 * pad);
+        double u = Unit, rad = u * 0.26; var o = Corner;
+        var body = new Rect(o.X - Side * u, o.Y - End * u, (KeyMap.Width + 2 * Side) * u, (KeyMap.Height + 2 * End) * u);
         for (int i = 6; i > 0; i--) g.DrawRectangle(Skin.Solid(Color.FromArgb(26, 0, 0, 0)), null, new Rect(body.X - i, body.Y + u * 0.08, body.Width + 2 * i, body.Height + i * 1.3), rad + i, rad + i);
         Fill(g, body.Translate(new Vector(0, u * 0.08)), rad, Skin.CaseLow, Mix(Skin.CaseLow, Colors.Black, 0.55));
 
@@ -255,13 +256,14 @@ class KeyCanvas : Control
         g.DrawRectangle(null, new Pen(Skin.Grad(edge, 70, Color.FromArgb(235, 226, 216, 242), Skin.A(70, hi)), 1.5), edge, rad, rad);
         g.DrawRectangle(null, new Pen(Skin.Solid(Color.FromArgb(38, 20, 10, 34)), 1), body.Deflate(u * 0.07), rad * 0.8, rad * 0.8);
 
-        // 键区开孔 (单位: 键宽)
-        double[][] wells = { new[] { 0, 0, 1.0, 1 }, new[] { 1.25, 0, 4, 1 }, new[] { 5.5, 0, 4, 1 }, new[] { 9.75, 0, 4, 1 }, new[] { 14.0, 0, 1, 1 }, new[] { 15.25, 0, 3, 1 },
-            new[] { 0, 1.25, 15, 5 }, new[] { 15.25, 1.25, 3, 2.2 }, new[] { 16.25, 4.25, 1, 2 }, new[] { 15.25, 5.25, 3, 1 } };
-        Func<double[], Rect> at = w => new Rect(o.X + w[0] * u, o.Y + w[1] * u, w[2] * u, w[3] * u).Inflate(u * 0.05);
-        foreach (var w in wells) Fill(g, at(w).Translate(new Vector(0, 1.2)), u * 0.1, Skin.A(60, low), Color.FromArgb(150, 214, 200, 236)); // 下沿受光的切边
-        foreach (var w in wells) Fill(g, at(w), u * 0.1, Colors.Black, Skin.Plate);
+        foreach (var w in Wells) Fill(g, WellRect(w).Translate(new Vector(0, 1.2)), u * 0.1, Skin.A(60, low), Color.FromArgb(150, 214, 200, 236));
+        foreach (var w in Wells) Fill(g, WellRect(w), u * 0.1, Colors.Black, Skin.Plate);
     }
+
+    protected static readonly Rect[] Wells = {
+        new(0, 0, 1, 1), new(1.25, 0, 4, 1), new(5.5, 0, 4, 1), new(9.75, 0, 4, 1), new(14, 0, 1, 1), new(15.25, 0, 3, 1),
+        new(0, 1.25, 15, 5), new(15.25, 1.25, 3, 2.2), new(16.25, 4.25, 1, 2), new(15.25, 5.25, 3, 1) };
+    protected Rect WellRect(Rect w) => new Rect(Corner.X + w.X * Unit, Corner.Y + w.Y * Unit, w.Width * Unit, w.Height * Unit).Inflate(Unit * 0.05);
 
     static RoundedRect FlatTop(Rect r, double rad) { return new RoundedRect(r, 0, 0, rad, rad); } // 上边平直, 下方两角为圆角
 

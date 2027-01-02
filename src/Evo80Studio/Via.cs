@@ -241,10 +241,37 @@ class Keyboard : IDisposable
     // 给出 old 时只发送变化的项: 重发效果编号会让动画从头开始, 拖动滑块时会抖
     public void SetLight(byte ch, byte[] v, byte[] old = null)
     {
-        for (int i = 0; i < 3; i++) if (old == null || old[i] != v[i]) Ask(0x07, ch, (byte)(i + 1), v[i]);
-        if (old == null || old[3] != v[3] || old[4] != v[4]) Ask(0x07, ch, 4, v[3], v[4]);
+        // 按键灯关闭时固件会忽略颜色和亮度。先开再写，关闭放在最后。
+        bool effect = old == null || old[1] != v[1];
+        bool waking = effect && v[1] != 0 && old != null && old[1] == 0;
+        if (effect && v[1] != 0) Ask(0x07, ch, 2, v[1]);
+        // Logo 灯关闭后仍回报上一个效果编号，以零亮度确保熄灭。
+        bool dark = ch == LogoChannel && v[1] == 0;
+        if (old == null || waking || old[0] != v[0] || (dark && effect)) Ask(0x07, ch, 1, dark ? (byte)0 : v[0]);
+        if (old == null || waking || old[2] != v[2]) Ask(0x07, ch, 3, v[2]);
+        if (old == null || waking || old[3] != v[3] || old[4] != v[4]) Ask(0x07, ch, 4, v[3], v[4]);
+        if (effect && v[1] == 0) Ask(0x07, ch, 2, 0);
+    }
+
+    public void VerifyLight(byte ch, byte[] expected)
+    {
+        var actual = ReadLight(ch);
+        if (ch == LogoChannel && expected[1] == 0 && actual[0] == 0 && actual.AsSpan(2).SequenceEqual(expected.AsSpan(2))) return;
+        if (!actual.SequenceEqual(expected))
+            throw new InvalidOperationException((ch == MatrixChannel ? "按键灯" : "Logo 灯") +
+                "参数回读不一致（亮度、效果、速度、色相、饱和度）。\n发送 " + string.Join(", ", expected) + "\n回读 " + string.Join(", ", actual));
     }
     public void SaveLight(byte ch) { Ask(0x09, ch); }
+
+    public void SaveLights(byte[] logo, byte[] matrix, byte[] oldLogo = null, byte[] oldMatrix = null)
+    {
+        SetLight(LogoChannel, logo, oldLogo);
+        SetLight(MatrixChannel, matrix, oldMatrix);
+        VerifyLight(LogoChannel, logo);
+        VerifyLight(MatrixChannel, matrix);
+        SaveLight(LogoChannel);
+        SaveLight(MatrixChannel);
+    }
 
     public Snapshot Read()
     {
@@ -259,8 +286,7 @@ class Keyboard : IDisposable
         for (int i = 0; i < now.Length; i++)
             if (now[i] != s.Keys[i]) SetKey(i / PerLayer, i % PerLayer / Cols, i % Cols, s.Keys[i]);
         WriteMacros(s.Macros);
-        SetLight(LogoChannel, s.Logo); SaveLight(LogoChannel);
-        SetLight(MatrixChannel, s.Matrix); SaveLight(MatrixChannel);
+        SaveLights(s.Logo, s.Matrix);
     }
 
     public void Dispose() { link.Dispose(); }

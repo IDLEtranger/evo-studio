@@ -1,6 +1,6 @@
 // 灯光颜色换算
 using System;
-using System.Linq;
+using System.Numerics;
 using Avalonia.Media;
 
 // 屏幕颜色是 sRGB (非线性), LED 的亮度与数值成正比 (线性). 两者之间必须换算,
@@ -10,19 +10,21 @@ static class LedColor
     const double Gamma = 2.2;
 
     // 固件的 HSV (各 0-255) -> 线性 RGB (0-1)
-    static double[] Linear(double h, double s, double v)
+    public static Vector3 Linear(double h, double s, double v)
     {
+        h = (h % 256 + 256) % 256; s = Math.Clamp(s, 0, 255); v = Math.Clamp(v, 0, 255);
         double hh = h / 255.0 * 6, sv = s / 255.0;
-        Func<double, double> ch = n => { double k = (n + hh) % 6; return v / 255.0 * (1 - sv * Math.Max(0, Math.Min(Math.Min(k, 4 - k), 1))); };
-        return new[] { ch(5), ch(3), ch(1) };
+        float Ch(int n) { double k = (n + hh) % 6; return (float)(v / 255.0 * (1 - sv * Math.Clamp(Math.Min(k, 4 - k), 0, 1))); }
+        return new Vector3(Ch(5), Ch(3), Ch(1));
     }
+
+    public static byte Encode(double linear) => (byte)Math.Round(255 * Math.Pow(Math.Clamp(linear, 0, 1), 1 / Gamma));
 
     // 灯实际看起来的颜色
     public static Color ToScreen(double h, double s, double v = 255)
     {
-        h = (h % 256 + 256) % 256; s = Math.Max(0, Math.Min(255, s)); v = Math.Max(0, Math.Min(255, v));
-        var c = Linear(h, s, v).Select(x => (int)Math.Round(255 * Math.Pow(x, 1 / Gamma))).ToArray();
-        return Color.FromRgb((byte)c[0], (byte)c[1], (byte)c[2]);
+        var c = Linear(h, s, v);
+        return Color.FromRgb(Encode(c.X), Encode(c.Y), Encode(c.Z));
     }
 
     // 想要的屏幕颜色 -> 应该发给固件的 { 色相, 饱和度 }

@@ -59,6 +59,7 @@ static class Program
         App.Args = args;
         string cmd = args.Length > 0 ? args[0] : "";
         if (cmd == "--selftest") return Tests.Run();
+        if (cmd == "--lighttest") return Tests.LightDevice();
         if (cmd == "--timing") return Tests.Timing();
         if (cmd == "--devicetest") return Tests.Device();
         if (cmd == "--health") { Console.WriteLine(MainWindow.HealthText()); return 0; }
